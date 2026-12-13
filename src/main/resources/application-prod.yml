@@ -94,7 +94,7 @@ spring:
         # VERIFY_CA - SSL is required, and server cert must be signed by a trusted CA.
         # VERIFY_IDENTITY - Like VERIFY_CA, plus it validates hostname matches certificate CN/SAN.
         sslMode: VERIFY_IDENTITY
-        trustCertificateKeyStoreUrl: classpath:security/keystore.p12
+        trustCertificateKeyStoreUrl: ${MYSQL_TRUSTSTORE_URL:file:src/main/resources/security/mysql/aiven-truststore.p12}
         trustCertificateKeyStorePassword: changeit
         trustCertificateKeyStoreType: PKCS12
   jpa:

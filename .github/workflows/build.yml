@@ -3,6 +3,8 @@ name: Build & Release Spring Boot App  # Name of your GitHub Action workflow (yo
 on:
   push:
     branches: ["main", "master", "uat", "staging"]     # Triggers when someone pushes code to listed branch here
+  pull_request:
+    branches: ["main", "master"]
 
 permissions:
   contents: write
@@ -85,8 +87,34 @@ jobs:
     - name: Install GitHub CLI
       run: sudo apt-get install gh -y # Installs GitHub CLI to interact with GitHub programmatically
   build-prod:
-    if: github.ref_name == 'main' || github.ref_name == 'master' # Only run this job if the branch is main or master
+    if: github.event_name == 'pull_request' || github.ref_name == 'main' || github.ref_name == 'master'
     runs-on: ubuntu-latest             # This workflow runs in a fresh Ubuntu VM (GitHub-hosted)
+
+    env:
+      SPRING_DATASOURCE_URL: jdbc:mysql://127.0.0.1:3306/appdb
+      SPRING_DATASOURCE_USERNAME: spring_ci
+      SPRING_DATASOURCE_PASSWORD: spring-ci-local-only
+      SPRING_JPA_HIBERNATE_DDL_AUTO: update
+      SMTP_HOST: localhost
+      SMTP_PORT: 1025
+      SMTP_USERNAME: ci
+      SMTP_PASSWORD: ci
+      SMTP_SENDER: ci@example.invalid
+    services:
+      mysql:
+        image: mysql:8.4
+        env:
+          MYSQL_ROOT_PASSWORD: spring-ci-root-local-only
+          MYSQL_DATABASE: appdb
+          MYSQL_USER: spring_ci
+          MYSQL_PASSWORD: spring-ci-local-only
+        ports:
+          - 3306:3306
+        options: >-
+          --health-cmd="mysqladmin ping --silent"
+          --health-interval=5s
+          --health-timeout=5s
+          --health-retries=30
 
     steps:
     - name: Checkout Code
@@ -98,22 +126,13 @@ jobs:
         distribution: 'temurin'        # Uses Eclipse Temurin JDK
         java-version: '21'             # Set your desired Java version here
 
-    - name: Set UAT Environment Variables # Get secret stored in github repo & set into application yml
+    - name: Initialize disposable integration-test database
       run: |
-        echo "SPRING_DATASOURCE_URL=${{ secrets.SPRING_DATASOURCE_URL }}" >> $GITHUB_ENV
-        echo "SPRING_DATASOURCE_USERNAME=${{ secrets.SPRING_DATASOURCE_USERNAME }}" >> $GITHUB_ENV
-        echo "SPRING_DATASOURCE_PASSWORD=${{ secrets.SPRING_DATASOURCE_PASSWORD }}" >> $GITHUB_ENV
-        echo "SMTP_HOST=${{ secrets.SMTP_HOST }}" >> $GITHUB_ENV
-        echo "SMTP_PORT=${{ secrets.SMTP_PORT }}" >> $GITHUB_ENV
-        echo "SMTP_USERNAME=${{ secrets.SMTP_USERNAME }}" >> $GITHUB_ENV
-        echo "SMTP_PASSWORD=${{ secrets.SMTP_PASSWORD }}" >> $GITHUB_ENV
-        echo "SMTP_SENDER=${{ secrets.SMTP_SENDER }}" >> $GITHUB_ENV
-        echo "KEYCLOAK_AUTH_SERVER_URL=${{ secrets.KEYCLOAK_AUTH_SERVER_URL }}" >> $GITHUB_ENV
-        echo "KEYCLOAK_CLIENT_SECRET=${{ secrets.KEYCLOAK_CLIENT_SECRET }}" >> $GITHUB_ENV
-        mkdir -p src/main/resources/security/firebase
-        cat << 'EOF' > src/main/resources/security/google/firebase/firebase-service-account.json
-        ${{ secrets.FIREBASE_CREDENTIALS_JSON }}
-        EOF
+        sudo apt-get update -qq
+        sudo apt-get install -y mysql-client
+        export MYSQL_PWD="$SPRING_DATASOURCE_PASSWORD"
+        mysql --protocol=TCP -h 127.0.0.1 -P 3306 -u "$SPRING_DATASOURCE_USERNAME" appdb < src/main/resources/db_script/setup.sql
+        mysql --protocol=TCP -h 127.0.0.1 -P 3306 -u "$SPRING_DATASOURCE_USERNAME" appdb < src/main/resources/db_script/spring-batch.sql
 
     - name: Build with Maven
       run: |  # Builds the JAR file
@@ -126,6 +145,7 @@ jobs:
         fi
 
     - name: Create Incremental Version Tag
+      if: github.event_name == 'push'
       id: tagger
       run: |
        git fetch --tags  # 👈 fetch remote tags to ensure local is synced
@@ -140,10 +160,11 @@ jobs:
        NEW_TAG="v0.${NEXT_MINOR}" # Form the new tag
        echo "New tag: $NEW_TAG"
        git tag "$NEW_TAG" # Create new Git tag
-       git push https://x-access-token:${{ secrets.GH_PAT }}@github.com/${{ github.repository }}.git --tags # Push tag to remote
+       git push origin "refs/tags/$NEW_TAG" # Push only the new tag
        echo "RELEASE_TAG=$NEW_TAG" >> $GITHUB_ENV # Save tag to environment for later use
 
     - name: Rename JAR to include version
+      if: github.event_name == 'push'
       run: |
         VERSION_TAG=${{ env.RELEASE_TAG }}
         ORIGINAL_JAR=$(ls target/*.jar | grep -v 'original' | head -n 1) #avoids renaming original-*.jar if spring-boot creates both.
@@ -153,12 +174,14 @@ jobs:
         echo "VERSIONED_JAR=$NEW_JAR_NAME" >> $GITHUB_ENV
          	   	   	  	  	
     - name: Upload JAR as GitHub Release Asset
+      if: github.event_name == 'push'
       uses: softprops/action-gh-release@v1
       with:
         tag_name: ${{ env.RELEASE_TAG }}   # ← Use the generated tag
         files: ${{ env.VERSIONED_JAR }}    # Uploads the JAR file from Maven's output to the GitHub "Releases" section
 
     - name: Install GitHub CLI
+      if: github.event_name == 'push'
       run: sudo apt-get install gh -y # Installs GitHub CLI to interact with GitHub programmatically
   deploy-uat:
     if: github.ref_name == 'uat' || github.ref_name == 'staging' # Only run this job if the branch is uat or staging
@@ -176,23 +199,5 @@ jobs:
         with:
           service-id: ${{ secrets.RENDER_SERVICE_ID_UAT }}
           # 👉 Your Render service ID for UAT environment
-          api-key: ${{ secrets.RENDER_API_KEY }}
-          # 👉 Authenticates with Render using API key from GitHub secrets
-  deploy-prod:
-    if: github.ref_name == 'main' || github.ref_name == 'master' # Only run this job if the branch is main or master
-    needs: build-prod          # 👉 This ensures 'deploy' only runs AFTER the 'build' job finishes successfully
-    runs-on: ubuntu-latest     # 👉 GitHub provides a fresh Ubuntu VM for this job
-
-    steps:
-      - name: Checkout code
-        uses: actions/checkout@v4
-        # 👉 Pulls the repository into the runner
-
-      - name: Deploy to Render (Production)
-        uses: johnbeynon/render-deploy-action@v0.0.8
-        # 👉 Official Render deployment action
-        with:
-          service-id: ${{ secrets.RENDER_SERVICE_ID_PROD }}
-          # 👉 Your Render service ID for production environment
           api-key: ${{ secrets.RENDER_API_KEY }}
           # 👉 Authenticates with Render using API key from GitHub secrets
