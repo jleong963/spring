@@ -101,6 +101,7 @@ spring:
     open-in-view: false # Avoids lazy-loading leaks in enterprise apps
     properties:
       hibernate:
+        hbm2ddl.halt_on_error: true # Fail startup if explicit schema initialization fails
         dialect: org.hibernate.dialect.MySQLDialect # Hibernate 7 (Boot 4) removed the versioned MySQL8Dialect
     hibernate:
       # none - No action. Hibernate will not touch the schema at all. Use this if you manage the schema manually

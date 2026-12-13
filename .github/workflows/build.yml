@@ -95,6 +95,7 @@ jobs:
       SPRING_DATASOURCE_USERNAME: spring_ci
       SPRING_DATASOURCE_PASSWORD: spring-ci-local-only
       SPRING_JPA_HIBERNATE_DDL_AUTO: update
+      SPRING_APPLICATION_JSON: '{"spring":{"jpa":{"properties":{"hibernate.hbm2ddl.halt_on_error":true}}}}'
       SMTP_HOST: localhost
       SMTP_PORT: 1025
       SMTP_USERNAME: ci
@@ -129,6 +130,8 @@ jobs:
     - name: Initialize disposable integration-test database
       run: |
         command -v mysql
+        # Match production Aiven's primary key constraint.
+        docker exec -e MYSQL_PWD=spring-ci-root-local-only ${{ job.services.mysql.id }} mysql -uroot -e 'SET GLOBAL sql_require_primary_key = ON'
         export MYSQL_PWD="$SPRING_DATASOURCE_PASSWORD"
         for attempt in {1..30}; do
           if mysql --protocol=TCP -h 127.0.0.1 -P 3306 -u "$SPRING_DATASOURCE_USERNAME" --connect-timeout=3 appdb -e "SELECT 1" >/dev/null 2>&1; then break; fi
