@@ -128,8 +128,7 @@ jobs:
 
     - name: Initialize disposable integration-test database
       run: |
-        sudo apt-get update -qq
-        sudo apt-get install -y mysql-client
+        command -v mysql
         export MYSQL_PWD="$SPRING_DATASOURCE_PASSWORD"
         mysql --protocol=TCP -h 127.0.0.1 -P 3306 -u "$SPRING_DATASOURCE_USERNAME" appdb < src/main/resources/db_script/setup.sql
         mysql --protocol=TCP -h 127.0.0.1 -P 3306 -u "$SPRING_DATASOURCE_USERNAME" appdb < src/main/resources/db_script/spring-batch.sql
