@@ -111,7 +111,7 @@ jobs:
         ports:
           - 3306:3306
         options: >-
-          --health-cmd="mysqladmin ping --silent"
+          --health-cmd="mysqladmin ping --protocol=TCP -h 127.0.0.1 --silent"
           --health-interval=5s
           --health-timeout=5s
           --health-retries=30
@@ -130,6 +130,11 @@ jobs:
       run: |
         command -v mysql
         export MYSQL_PWD="$SPRING_DATASOURCE_PASSWORD"
+        for attempt in {1..30}; do
+          if mysql --protocol=TCP -h 127.0.0.1 -P 3306 -u "$SPRING_DATASOURCE_USERNAME" --connect-timeout=3 appdb -e "SELECT 1" >/dev/null 2>&1; then break; fi
+          if [ "$attempt" -eq 30 ]; then echo "MySQL test database did not become ready"; exit 1; fi
+          sleep 2
+        done
         mysql --protocol=TCP -h 127.0.0.1 -P 3306 -u "$SPRING_DATASOURCE_USERNAME" appdb < src/main/resources/db_script/setup.sql
         mysql --protocol=TCP -h 127.0.0.1 -P 3306 -u "$SPRING_DATASOURCE_USERNAME" appdb < src/main/resources/db_script/spring-batch.sql
 
