@@ -51,7 +51,15 @@ public class FirebaseConfig {
 
 				InputStream inputStream = getClass().getClassLoader().getResourceAsStream(credentials.getPath());
 				if (inputStream != null) {
-					GoogleCredentials googleCredentials = GoogleCredentials.fromStream(inputStream);
+					byte[] credentialBytes;
+					try (inputStream) {
+						credentialBytes = inputStream.readAllBytes();
+					}
+					if (credentialBytes.length == 0) {
+						log.info("Firebase credentials are not configured; integration remains disabled.");
+						return;
+					}
+					GoogleCredentials googleCredentials = GoogleCredentials.fromStream(new java.io.ByteArrayInputStream(credentialBytes));
 					log.info("Initializing Firebase with classpath credentials: {}", credentials.getPath());
 					FirebaseOptions firebaseOptions = FirebaseOptions.builder()
 							.setCredentials(googleCredentials)
