@@ -1,6 +1,6 @@
---Can refer to Spring Batch Documentation>Appendices>Meta-Data Schema
---Official Spring Batch 6.x MySQL schema (Boot 4.1 ships Batch 6.0)
---Upgrading an existing Batch 5 database instead of creating fresh? Run only:
+-- Can refer to Spring Batch Documentation>Appendices>Meta-Data Schema
+-- Official Spring Batch 6.x MySQL schema (Boot 4.1 ships Batch 6.0)
+-- Upgrading an existing Batch 5 database instead of creating fresh? Run only:
 --  RENAME TABLE BATCH_JOB_SEQ TO BATCH_JOB_INSTANCE_SEQ;
 USE appdb;
 
