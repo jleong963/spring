@@ -168,6 +168,13 @@
 			<artifactId>mysql-connector-j</artifactId>
 			<scope>runtime</scope>
 		</dependency>
+		<dependency>
+			<groupId>org.postgresql</groupId>
+			<artifactId>postgresql</artifactId>
+			<!-- Overrides the Boot BOM to include the pgJDBC November security fixes. -->
+			<version>42.7.15</version>
+			<scope>runtime</scope>
+		</dependency>
 		<!-- Database -->
 		
 		<!-- JSON & API Client -->

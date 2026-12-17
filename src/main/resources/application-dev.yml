@@ -67,7 +67,6 @@ spring:
     url: jdbc:mysql://localhost:3306/appdb?createDatabaseIfNotExist=true
     username: root
     password: Pass@123
-    driver-class-name: com.mysql.cj.jdbc.Driver
     hikari:
       validation-timeout: 5000 # Max time to check if a DB connection is alive before using it (ms)
       maximum-pool-size: 10 # Defines how many connections can be open concurrently
@@ -78,30 +77,8 @@ spring:
       keepalive-time: 120000  # Ping idle connections every 2 minutes to keep them alive (prevents silent drops by firewall/NAT)(in milliseconds)
       leak-detection-threshold: 60000  # Must be > connection-timeout to avoid false leak warnings. Set to longest expected query time(in milliseconds)
       pool-name: HikariCP
-      data-source-properties:
-        # JDBC driver optimizations that reduce parsing overhead and improve latency
-        cachePrepStmts: true  # Enable caching of prepared statements
-        prepStmtCacheSize: 250 # Sets the number of prepared statements that the driver will cache per connection(in count)
-        prepStmtCacheSqlLimit: 2048 # Sets the maximum length of SQL statements that will be cached
-        useServerPrepStmts: true # Uses server-side prepared statements (MySQL feature); helps reduce client-side parsing
-        useSSL: false
-        requireSSL: false
-        allowPublicKeyRetrieval: true
-        # List of ssl mode:
-        # DISABLED - SSL is not used
-        # PREFERRED - SSL is used if available on the server
-        # REQUIRED - SSL is required, but no certificate verification is done.
-        # VERIFY_CA - SSL is required, and server cert must be signed by a trusted CA.
-        # VERIFY_IDENTITY - Like VERIFY_CA, plus it validates hostname matches certificate CN/SAN.
-        sslMode: DISABLED
-        trustCertificateKeyStoreUrl: classpath:security/keystore.p12
-        trustCertificateKeyStorePassword: changeit
-        trustCertificateKeyStoreType: PKCS12
   jpa:
     open-in-view: false # Avoids lazy-loading leaks in enterprise apps
-    properties:
-      hibernate:
-        dialect: org.hibernate.dialect.MySQLDialect # Hibernate 7 (Boot 4) removed the versioned MySQL8Dialect
     hibernate:
       # none - No action. Hibernate will not touch the schema at all. Use this if you manage the schema manually
       # validate - Hibernate only validates that the schema matches the entity mappings. If something is missing (like a column or table), the app will fail to start. Useful for ensuring correctness without changing schema.
@@ -351,3 +328,36 @@ resilience4j:
       decryptGooglePayToken:
         max-attempts: 3
         wait-duration: 2s
+
+---
+# Existing MySQL settings apply unless the PostgreSQL overlay is selected.
+spring:
+  config:
+    activate:
+      on-profile: "!postgresql"
+  datasource:
+    driver-class-name: com.mysql.cj.jdbc.Driver
+    hikari:
+      data-source-properties:
+        # JDBC driver optimizations that reduce parsing overhead and improve latency
+        cachePrepStmts: true  # Enable caching of prepared statements
+        prepStmtCacheSize: 250 # Sets the number of prepared statements that the driver will cache per connection(in count)
+        prepStmtCacheSqlLimit: 2048 # Sets the maximum length of SQL statements that will be cached
+        useServerPrepStmts: true # Uses server-side prepared statements (MySQL feature); helps reduce client-side parsing
+        useSSL: false
+        requireSSL: false
+        allowPublicKeyRetrieval: true
+        # List of ssl mode:
+        # DISABLED - SSL is not used
+        # PREFERRED - SSL is used if available on the server
+        # REQUIRED - SSL is required, but no certificate verification is done.
+        # VERIFY_CA - SSL is required, and server cert must be signed by a trusted CA.
+        # VERIFY_IDENTITY - Like VERIFY_CA, plus it validates hostname matches certificate CN/SAN.
+        sslMode: DISABLED
+        trustCertificateKeyStoreUrl: classpath:security/keystore.p12
+        trustCertificateKeyStorePassword: changeit
+        trustCertificateKeyStoreType: PKCS12
+  jpa:
+    properties:
+      hibernate:
+        dialect: org.hibernate.dialect.MySQLDialect # Hibernate 7 (Boot 4) removed the versioned MySQL8Dialect

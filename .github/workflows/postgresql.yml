@@ -1,0 +1,52 @@
+name: PostgreSQL compatibility
+
+on:
+  pull_request:
+    branches: [master, main]
+  push:
+    branches: [master, main]
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_DB: spring_pg_ci
+          POSTGRES_USER: spring_ci
+          POSTGRES_PASSWORD: spring-ci-local-only
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd="pg_isready -U spring_ci -d spring_pg_ci"
+          --health-interval=5s
+          --health-timeout=5s
+          --health-retries=20
+    env:
+      RUN_POSTGRES_INTEGRATION: 'true'
+      POSTGRES_SCHEMA_INIT: always
+      SPRING_DATASOURCE_URL: jdbc:postgresql://127.0.0.1:5432/spring_pg_ci?sslmode=disable
+      SPRING_DATASOURCE_USERNAME: spring_ci
+      SPRING_DATASOURCE_PASSWORD: spring-ci-local-only
+      SMTP_HOST: localhost
+      SMTP_PORT: 1025
+      SMTP_USERNAME: ci
+      SMTP_PASSWORD: ci
+      SMTP_SENDER: ci@example.invalid
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: maven
+      - name: Run unit tests and PostgreSQL integration tests
+        run: mvn --batch-mode clean verify -Dnvd.skip=true -Dit.test=PostgresqlITests
+      - name: Check schema initialization is repeatable
+        run: mvn --batch-mode verify -Dnvd.skip=true -Dit.test=PostgresqlITests

@@ -26,7 +26,6 @@ import lombok.NoArgsConstructor;
 @Builder(toBuilder = true)
 @Entity(name = "email_attachment")
 @Table(name = "email_attachment", // Table name
-		catalog = "appdb", // DB name
 		schema = ""// Only for MSSQL, dbo
 )
 @Audited // log changes into another table automatically

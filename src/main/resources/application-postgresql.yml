@@ -1,0 +1,26 @@
+# Use after the environment profile: prod,postgresql (or test,postgresql).
+spring:
+  datasource:
+    url: ${SPRING_DATASOURCE_URL}
+    username: ${SPRING_DATASOURCE_USERNAME}
+    password: ${SPRING_DATASOURCE_PASSWORD}
+    driver-class-name: org.postgresql.Driver
+    hikari:
+      maximum-pool-size: 5
+      minimum-idle: 0
+      keepalive-time: 0
+      data-source-properties:
+        # Verify the provider certificate and hostname; pgJDBC uses JVM trust roots.
+        sslmode: verify-full
+        sslfactory: org.postgresql.ssl.DefaultJavaSSLFactory
+  jpa:
+    hibernate:
+      ddl-auto: validate
+    properties:
+      hibernate:
+        hbm2ddl.halt_on_error: true
+  sql:
+    init:
+      mode: ${POSTGRES_SCHEMA_INIT:never}
+      schema-locations: classpath:db_script/postgresql/schema.sql,classpath:db_script/postgresql/spring-batch.sql
+      continue-on-error: false
