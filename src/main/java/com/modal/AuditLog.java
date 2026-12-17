@@ -27,7 +27,6 @@ import lombok.NoArgsConstructor;
 @Builder(toBuilder = true)
 @Entity(name = "AuditLog")
 @Table(name = "AuditLog", // Table name
-		catalog = "appdb", // DB name
 		schema = "", // Only for MSSQL, dbo
 		indexes = {
 				@Index(name = "idx_AuditLog_action", columnList = "action"),
@@ -64,7 +63,7 @@ public class AuditLog {
 	private String details;
 
 	@CreationTimestamp
-	@Column(name = "timestamp", unique = false, nullable = false, insertable = true, updatable = false, table = "AuditLog", columnDefinition = "DATETIME")
+	@Column(name = "timestamp", unique = false, nullable = false, insertable = true, updatable = false, table = "AuditLog")
 	@DateTimeFormat(pattern = "yyyy-MM-dd'T'HH:mm:ss.SSS")
 	private LocalDateTime timestamp;
 }

@@ -1,12 +1,12 @@
 # Spring Boot Base Project Template
 
-A production-ready starter for building Spring Boot services with Java 21, MySQL, robust security, observability, and CI/CD.
+A production-ready starter for building Spring Boot services with Java 21, MySQL or PostgreSQL, robust security, observability, and CI/CD.
 
 ## Prerequisites
 
 - Java 21 (Temurin recommended)
 - Maven 3.9+
-- MySQL 8.x
+- MySQL 8.x (default) or PostgreSQL 17
 - Git
 - Docker (optional, for containerization)
 - Keystore Explorer (optional, for SSL/MTLS keystores)
@@ -161,6 +161,45 @@ Common variables (example naming):
 Run the provided SQL scripts:
 - src/main/resources/db_script/setup.sql
 - src/main/resources/db_script/spring-batch.sql
+
+### Optional PostgreSQL fallback
+
+MySQL remains the default. To switch a deployed copy that already includes this
+change, provision a PostgreSQL database first. For Neon, use its **direct** endpoint
+for the first setup. On Render, change these together and redeploy:
+
+```dotenv
+SPRING_PROFILES_ACTIVE=prod,postgresql
+SPRING_DATASOURCE_URL=jdbc:postgresql://<host>:5432/<database>?sslmode=verify-full
+SPRING_DATASOURCE_USERNAME=<database-role>
+SPRING_DATASOURCE_PASSWORD=<database-password>
+POSTGRES_SCHEMA_INIT=always
+```
+
+Keep `postgresql` last; use `uat,postgresql` or `dev,postgresql` for other
+environments. The PostgreSQL profile verifies TLS identity using JVM trust roots
+and does not load the Aiven MySQL trust store. If your provider uses a private CA,
+configure a trusted CA for pgJDBC rather than lowering TLS verification. Use a
+dedicated database and role, not the provider's shared application database.
+
+`POSTGRES_SCHEMA_INIT=always` creates missing app, Envers, ShedLock and Spring
+Batch tables and sequences without dropping or clearing data. It does **not**
+upgrade existing schemas or copy MySQL rows. For a database initialized by an
+operator, apply both scripts under `src/main/resources/db_script/postgresql/`,
+starting with `schema.sql`, and leave `POSTGRES_SCHEMA_INIT` unset. After a
+successful first boot, remove the flag to leave only schema validation on startup.
+
+Back up and verify any required MySQL data before its retirement. If you need to
+keep rows, migrate and reconcile them separately before switching; Hibernate
+validation alone does not verify data. Check Render health, a database-backed
+read/write, and one completed scheduled batch job before retiring the old database.
+Rollback requires a usable MySQL instance: remove the `postgresql` profile and
+restore its JDBC settings together; writes made to PostgreSQL will not be copied
+back automatically.
+
+GitHub CI continues to use disposable MySQL for the existing tests. The separate
+PostgreSQL workflow uses its own disposable PostgreSQL 17 and no deployment
+credentials. Its TLS-disabled JDBC option is strictly for that local test service.
 
 ## Local Setup
 

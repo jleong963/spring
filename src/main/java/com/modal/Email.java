@@ -33,7 +33,6 @@ import lombok.NoArgsConstructor;
 @Builder(toBuilder = true)
 @Entity(name = "email")
 @Table(name = "email", // Table name
-		catalog = "appdb", // DB name
 		schema = ""// Only for MSSQL, dbo
 )
 @Audited // log changes into another table automatically
@@ -51,12 +50,12 @@ public class Email {
 	private Long mail_id;
 
 	@CreationTimestamp
-	@Column(name = "created_datetime", unique = false, nullable = false, insertable = true, updatable = false, table = "email", columnDefinition = "DATETIME")
+	@Column(name = "created_datetime", unique = false, nullable = false, insertable = true, updatable = false, table = "email")
 	@DateTimeFormat(pattern = "yyyy-MM-dd'T'HH:mm:ss.SSS")
 	private LocalDateTime created_datetime;
 
 	@UpdateTimestamp
-	@Column(name = "modified_datetime", unique = false, nullable = false, insertable = true, updatable = true, table = "email", columnDefinition = "DATETIME")
+	@Column(name = "modified_datetime", unique = false, nullable = false, insertable = true, updatable = true, table = "email")
 	@DateTimeFormat(pattern = "yyyy-MM-dd'T'HH:mm:ss.SSS")
 	private LocalDateTime modified_datetime;
 
