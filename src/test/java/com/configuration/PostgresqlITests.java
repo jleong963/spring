@@ -1,6 +1,7 @@
 package com.configuration;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.time.Duration;
@@ -18,6 +19,7 @@ import org.springframework.batch.core.launch.JobOperator;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.context.ApplicationContext;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.ActiveProfiles;
 
@@ -31,6 +33,7 @@ import net.javacrumbs.shedlock.core.LockProvider;
 @ActiveProfiles({"test", "postgresql"})
 @EnabledIfEnvironmentVariable(named = "RUN_POSTGRES_INTEGRATION", matches = "true")
 class PostgresqlITests {
+    @Autowired ApplicationContext context;
     @Autowired DataSource dataSource;
     @Autowired EmailRepo emails;
     @Autowired JobOperator jobOperator;
@@ -39,6 +42,7 @@ class PostgresqlITests {
 
     @Test
     void validatesSchemaAndCommitsJpaAndEnversWrites() {
+        assertFalse(context.containsBean("startupScriptRunner"), "MySQL scripts must not run on PostgreSQL");
         var jdbc = new JdbcTemplate(dataSource);
         var saved = emails.save(Email.builder()
                 .sender("sender@example.invalid")
